@@ -24,7 +24,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title="Vistula Task Manager API",
     description="REST API for the Team Project IT semester project (73479 & 72365).",
-    version="1.0.0",
+    version="1.1.0",
     lifespan=lifespan,
 )
 
@@ -74,10 +74,52 @@ def health_check():
     return {"status": "ok"}
 
 
-@app.get("/api/tasks", response_model=list[TaskResponse])
-def list_tasks():
+@app.get("/api/stats")
+def task_stats():
     with get_connection() as conn:
-        rows = conn.execute("SELECT * FROM tasks ORDER BY id DESC").fetchall()
+        row = conn.execute(
+            """
+            SELECT
+                COUNT(*) AS total,
+                COALESCE(SUM(completed), 0) AS completed
+            FROM tasks
+            """
+        ).fetchone()
+    total = row["total"]
+    completed = row["completed"]
+    return {
+        "total": total,
+        "completed": completed,
+        "pending": total - completed,
+    }
+
+
+@app.get("/api/tasks", response_model=list[TaskResponse])
+def list_tasks(
+    completed: Optional[bool] = None,
+    priority: Optional[Literal["low", "medium", "high"]] = None,
+    q: Optional[str] = None,
+):
+    query = "SELECT * FROM tasks WHERE 1=1"
+    params: list = []
+
+    if completed is not None:
+        query += " AND completed = ?"
+        params.append(int(completed))
+
+    if priority is not None:
+        query += " AND priority = ?"
+        params.append(priority)
+
+    if q is not None and q.strip():
+        query += " AND (LOWER(title) LIKE ? OR LOWER(description) LIKE ?)"
+        pattern = f"%{q.strip().lower()}%"
+        params.extend([pattern, pattern])
+
+    query += " ORDER BY id DESC"
+
+    with get_connection() as conn:
+        rows = conn.execute(query, params).fetchall()
     return [serialize_task(row) for row in rows]
 
 

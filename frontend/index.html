@@ -67,8 +67,32 @@
     <section class="card">
       <div class="list-header">
         <h2>Tasks</h2>
-        <span id="task-count" class="task-count">0 tasks</span>
+        <span id="task-count" class="task-count">0 shown · 0/0 completed</span>
       </div>
+
+      <div class="filter-bar">
+        <input
+          id="search-input"
+          type="text"
+          placeholder="Search tasks..."
+          aria-label="Search tasks"
+        >
+        <select id="filter-status" aria-label="Filter by status">
+          <option value="all">All Statuses</option>
+          <option value="active">Active</option>
+          <option value="completed">Completed</option>
+        </select>
+        <select id="filter-priority" aria-label="Filter by priority">
+          <option value="all">All Priorities</option>
+          <option value="low">Low</option>
+          <option value="medium">Medium</option>
+          <option value="high">High</option>
+        </select>
+        <button type="button" id="clear-filters-btn" class="btn btn-secondary btn-small">
+          Reset
+        </button>
+      </div>
+
       <p id="empty-state" class="empty-state">No tasks yet. Add your first task above.</p>
       <ul id="task-list" class="task-list"></ul>
     </section>

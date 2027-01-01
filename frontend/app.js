@@ -1,4 +1,5 @@
 const API_URL = "/api/tasks";
+const STATS_URL = "/api/stats";
 
 const taskForm = document.getElementById("task-form");
 const formHeading = document.getElementById("form-heading");
@@ -11,6 +12,11 @@ const taskList = document.getElementById("task-list");
 const emptyState = document.getElementById("empty-state");
 const taskCount = document.getElementById("task-count");
 const statusMessage = document.getElementById("status-message");
+
+const searchInput = document.getElementById("search-input");
+const filterStatus = document.getElementById("filter-status");
+const filterPriority = document.getElementById("filter-priority");
+const clearFiltersBtn = document.getElementById("clear-filters-btn");
 
 let editingTaskId = null;
 
@@ -42,20 +48,49 @@ function startEdit(task) {
   titleInput.focus();
 }
 
+function hasActiveFilters() {
+  return (
+    searchInput.value.trim() !== "" ||
+    filterStatus.value !== "all" ||
+    filterPriority.value !== "all"
+  );
+}
+
+function buildTasksUrl() {
+  const params = new URLSearchParams();
+  const query = searchInput.value.trim();
+
+  if (query) params.set("q", query);
+  if (filterStatus.value === "active") params.set("completed", "false");
+  if (filterStatus.value === "completed") params.set("completed", "true");
+  if (filterPriority.value !== "all") params.set("priority", filterPriority.value);
+
+  const qs = params.toString();
+  return qs ? `${API_URL}?${qs}` : API_URL;
+}
+
 async function fetchTasks() {
   try {
-    const response = await fetch(API_URL);
-    if (!response.ok) throw new Error("Failed to load tasks.");
-    const tasks = await response.json();
-    renderTasks(tasks);
+    const [tasksRes, statsRes] = await Promise.all([
+      fetch(buildTasksUrl()),
+      fetch(STATS_URL),
+    ]);
+    if (!tasksRes.ok || !statsRes.ok) throw new Error("Failed to load tasks.");
+
+    const [tasks, stats] = await Promise.all([tasksRes.json(), statsRes.json()]);
+    renderTasks(tasks, stats);
   } catch (err) {
     showStatus(err.message, "error");
   }
 }
 
-function renderTasks(tasks) {
+function renderTasks(tasks, stats) {
   taskList.innerHTML = "";
-  taskCount.textContent = `${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}`;
+  taskCount.textContent = `${tasks.length} shown · ${stats.completed}/${stats.total} completed`;
+
+  emptyState.textContent = hasActiveFilters()
+    ? "No tasks match your current filters."
+    : "No tasks yet. Add your first task above.";
   emptyState.classList.toggle("hidden", tasks.length > 0);
 
   tasks.forEach((task) => {
@@ -183,5 +218,14 @@ taskForm.addEventListener("submit", async (event) => {
 });
 
 cancelEditBtn.addEventListener("click", resetForm);
+searchInput.addEventListener("input", fetchTasks);
+filterStatus.addEventListener("change", fetchTasks);
+filterPriority.addEventListener("change", fetchTasks);
+clearFiltersBtn.addEventListener("click", () => {
+  searchInput.value = "";
+  filterStatus.value = "all";
+  filterPriority.value = "all";
+  fetchTasks();
+});
 
 fetchTasks();
